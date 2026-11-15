@@ -3,7 +3,7 @@
 const $ = s => document.querySelector(s);
 const KUNCI = 'absen_kode';
 const CARI = { t: 'Mencari wajah…', s: 'cari' };
-const S = { jalan: false, gambar: false, kirim: false, stabil: 0, gagal: 0, id: 0, trk: { target: null, cur: null }, lbl: CARI };
+const S = { jalan: false, gambar: false, kirim: false, stabil: 0, gagal: 0, id: 0, dur: 0, trk: { target: null, cur: null }, lbl: CARI };
 
 // Kode absen: dari link (?k=), dari tempelan siswa, atau tersimpan di HP (agar aplikasi terpasang langsung jalan)
 function ambilKode(teks) {
@@ -80,10 +80,12 @@ function pindai() {
 // Dua tahap: (1) detektor cepat melacak kotak & memastikan wajah stabil, (2) vektor wajah lengkap diambil SEKALI lalu dikirim
 async function loop(id) {
   if (!S.jalan || id !== S.id) return;
+  const t0 = performance.now();
   if (!S.kirim && document.visibilityState === 'visible' && navigator.onLine !== false) {
     try { await (Wajah.cepatSiap ? langkahCepat(id) : langkahLengkap(id)); } catch (e) { console.error(e.message); }
   }
-  setTimeout(() => loop(id), Wajah.cepatSiap ? 30 : 150);
+  S.dur = performance.now() - t0;                                       // jeda menyesuaikan kecepatan HP: beban CPU ±60%, tidak panas/macet
+  setTimeout(() => loop(id), Math.max(Wajah.cepatSiap ? 30 : 150, Math.min(400, S.dur * 0.6)));
 }
 async function langkahCepat(id) {
   const r = await Wajah.cepat($('#cam'));
@@ -93,10 +95,10 @@ async function langkahCepat(id) {
   if (r.lebar < 0.25) { S.stabil = 0; setSt('Dekatkan wajah ke kamera'); return; }
   if (r.skor < 0.6) { S.stabil = 0; setSt('Wajah kurang jelas — cari tempat lebih terang'); return; }
   S.stabil++; S.lbl = { t: 'Memindai…', s: 'kenal' }; setSt('Tahan sebentar, sedang memindai…');
-  if (S.stabil < 4) return;
+  if (S.stabil < (S.dur > 150 ? 2 : 4)) return;          // HP lambat: cukup 2 bingkai stabil
   const f = await Wajah.deteksi($('#cam'));                               // SSD + landmark + vektor (sama persis dengan saat pendaftaran)
   if (!S.jalan || id !== S.id) return;
-  if (f && f.skor >= 0.8 && f.lebar >= 0.25) kirim(f.desc); else S.stabil = 0;
+  if (f && f.skor >= Wajah.minSkor && f.lebar >= 0.25) kirim(f.desc); else S.stabil = 0;
 }
 async function langkahLengkap(id) {                                       // cadangan bila detektor cepat gagal dimuat
   const r = await Wajah.deteksi($('#cam'));
@@ -104,7 +106,7 @@ async function langkahLengkap(id) {                                       // cad
   if (!r) { S.stabil = 0; S.trk.target = null; setSt('Hadapkan wajah ke kamera'); return; }
   S.trk.target = { box: r.box, t: Date.now() };
   if (r.lebar < 0.25) { S.stabil = 0; setSt('Dekatkan wajah ke kamera'); }
-  else if (r.skor < 0.8) { S.stabil = 0; setSt('Wajah kurang jelas — cari tempat lebih terang'); }
+  else if (r.skor < Wajah.minSkor) { S.stabil = 0; setSt('Wajah kurang jelas — cari tempat lebih terang'); }
   else { S.stabil++; S.lbl = { t: 'Memindai…', s: 'kenal' }; setSt('Tahan sebentar, sedang memindai…'); if (S.stabil >= 2) kirim(r.desc); }
 }
 

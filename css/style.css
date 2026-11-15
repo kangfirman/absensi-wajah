@@ -104,3 +104,12 @@ body.app .pub{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
 .upd{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-top:14px;background:var(--p-t);border-color:var(--p-l)}
 .prog{margin-top:10px}.prog i{transition:width .25s}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+.cek{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--bd)}.cek:first-child{border-top:0}
+.cek>.ms{font-size:24px;flex:none;margin-top:2px}.cek p{margin:4px 0 0;font-size:13px;overflow-wrap:anywhere}.cek .saran{color:var(--tx2)}
+.ic-ok{color:#059669}.ic-warn{color:#D97706}.ic-fail{color:#DC2626}.ic-info{color:#0284C7}
+
+/* jadwal per kelas */
+.hr{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--bd2);border-radius:999px;padding:6px 12px;cursor:pointer;font-weight:600;margin:0;background:var(--card)}
+.hr input{width:16px;height:16px;margin:0}.hr:has(input:checked){background:var(--p);color:#fff;border-color:var(--p)}.hr:has(input:checked) input{accent-color:#fff}
+.kk summary{list-style-position:inside}.ph[hidden]{display:none}

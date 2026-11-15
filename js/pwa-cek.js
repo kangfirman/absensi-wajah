@@ -85,8 +85,8 @@ async function periksa() {
         tambah('Cangkang aplikasi (offline)', hilang.length ? 'warn' : 'ok', hilang.length ? 'belum lengkap, kurang: ' + hilang.join(', ') : 'lengkap (' + u.length + ' berkas, ' + shell + ')', hilang.length ? 'Buka absen.html dengan internet, lalu periksa ulang.' : '');
       }
       const mk = ks.find(k => k.indexOf('absensi-model-') === 0);
-      if (!mk) tambah('Model pengenalan wajah', 'warn', 'Belum tersimpan di HP.', 'Buka absen.html lewat Wi-Fi sekali; model (±12 MB) akan tersimpan untuk hari berikutnya.');
-      else { const n = (await (await caches.open(mk)).keys()).length; tambah('Model pengenalan wajah', n >= 9 ? 'ok' : 'warn', n + ' berkas tersimpan' + (n >= 9 ? ' (lengkap)' : ' (belum lengkap, perlu ≥9)'), n >= 9 ? '' : 'Buka absen.html dengan internet yang stabil sampai kamera menyala.'); }
+      if (!mk) tambah('Model pengenalan wajah', 'warn', 'Belum tersimpan di HP.', 'Buka absen.html lewat Wi-Fi sekali; model akan tersimpan untuk hari berikutnya.');
+      else { const ringan = String((window.APP_CONFIG || {}).PEMINDAI || 'ringan').toLowerCase() !== 'standar', butuh = ringan ? 7 : 9, n = (await (await caches.open(mk)).keys()).length; tambah('Model pengenalan wajah (mode ' + (ringan ? 'ringan ±6,5 MB' : 'standar ±12 MB') + ')', n >= butuh ? 'ok' : 'warn', n + ' berkas tersimpan' + (n >= butuh ? ' (lengkap)' : ' (belum lengkap, perlu ≥' + butuh + ')'), n >= butuh ? '' : 'Buka absen.html dengan internet yang stabil sampai kamera menyala.'); }
     } catch (e) { tambah('Penyimpanan cache', 'warn', 'Tidak dapat diperiksa: ' + e.message, ''); }
   }
   try {
@@ -128,7 +128,7 @@ function laporan() {
 $('#ulang').onclick = periksa;
 $('#salin').onclick = async () => { try { await navigator.clipboard.writeText(laporan()); toast('Laporan disalin. Tempel ke pesan untuk pengelola.'); } catch (e) { prompt('Salin laporan ini:', laporan()); } };
 $('#reset').onclick = async () => {
-  if (!confirm('Hapus cache aplikasi dan model? Aplikasi akan mengunduh ulang (±12 MB) saat dibuka berikutnya.')) return;
+  if (!confirm('Hapus cache aplikasi dan model? Aplikasi akan mengunduh ulang (±6,5 MB) saat dibuka berikutnya.')) return;
   try { const regs = navigator.serviceWorker ? await navigator.serviceWorker.getRegistrations() : []; await Promise.all(regs.map(r => r.unregister())); } catch (e) {}
   try { const ks = await caches.keys(); await Promise.all(ks.filter(k => /^(absen-|absensi-model-)/.test(k)).map(k => caches.delete(k))); } catch (e) {}
   toast('Cache dihapus. Memuat ulang…'); setTimeout(() => location.reload(), 700);

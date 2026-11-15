@@ -1,13 +1,17 @@
 // Pengenalan wajah di browser (face-api.js). Server tidak pernah memproses gambar.
-// CACHE MODEL: pustaka + model (±12 MB) diunduh SEKALI lalu disimpan di Cache Storage browser,
-// sehingga hari berikutnya dibuka dari penyimpanan HP (tanpa internet, hitungan detik).
+// MODE PEMINDAI (js/config.js -> PEMINDAI):
+//   'ringan'  (bawaan) : detektor kecil + landmark kecil + jaringan pengenal  -> ±6,5 MB, jauh lebih hemat memori/CPU (HP spesifikasi rendah)
+//   'standar'          : SSD MobileNet + landmark penuh + jaringan pengenal   -> ±12 MB, sedikit lebih tahan cahaya/sudut sulit
+// Pendaftaran dan pemindaian HARUS memakai mode yang sama (vektor wajah dihitung dengan jalur yang sama).
+// CACHE MODEL: pustaka + model diunduh SEKALI lalu disimpan di Cache Storage browser (hari berikutnya instan, bisa offline).
 const CDN_BASE = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/';
 const FACE_LIB = CDN_BASE + 'dist/face-api.js';
 const MODEL_URL = CDN_BASE + 'model/';
-const CACHE_MODEL = 'absensi-model-v1';   // naikkan angkanya jika versi model/pustaka diganti
+const CACHE_MODEL = 'absensi-model-v2';   // naikkan angkanya jika versi model/pustaka/mode diganti (cache lama dihapus otomatis)
+const RINGAN = String((window.APP_CONFIG || {}).PEMINDAI || 'ringan').toLowerCase() !== 'standar';
 
 // Semua permintaan ke CDN_BASE (pustaka & berkas model, termasuk yang diminta TensorFlow.js) -> cache-first.
-// Permintaan lain (mis. ke Apps Script) diteruskan apa adanya.
+// Permintaan lain (mis. ke Supabase) diteruskan apa adanya.
 const _fetchAsli = window.fetch.bind(window);
 async function fetchCache(url) {
   try {
@@ -36,6 +40,8 @@ async function muatLib() {
 }
 
 const Wajah = {
+  mode: RINGAN ? 'ringan' : 'standar',
+  minSkor: RINGAN ? 0.6 : 0.8,        // skor deteksi minimum agar foto diterima (detektor kecil menghasilkan skor lebih rendah)
   siap: false, cepatSiap: false, jaringan: 0, dariCache: 0, ms: 0, info: null, _p: null,
 
   // Aman dipanggil berkali-kali / bersamaan: hanya satu proses muat yang berjalan
@@ -50,12 +56,18 @@ const Wajah = {
     say('Menyiapkan pengenalan wajah…');
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {}  // minta agar cache tidak dihapus otomatis
     await muatLib();
-    let n = 0; say('Memuat model 0/4…');
-    const maju = () => say('Memuat model ' + (++n) + '/4…');
-    const muatTiny = () => { try { return faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL); } catch (e) { return Promise.reject(e); } };
-    await Promise.all([faceapi.nets.ssdMobilenetv1, faceapi.nets.faceLandmark68Net, faceapi.nets.faceRecognitionNet]
-      .map(net => net.loadFromUri(MODEL_URL).then(maju))        // model utama (akurat) diunduh/dibaca paralel
-      .concat([muatTiny().then(() => { this.cepatSiap = true; }, () => { this.cepatSiap = false; }).then(maju)]));   // detektor cepat (±190 KB), opsional
+    const N = faceapi.nets;
+    const utama = RINGAN ? [N.tinyFaceDetector, N.faceLandmark68TinyNet, N.faceRecognitionNet] : [N.ssdMobilenetv1, N.faceLandmark68Net, N.faceRecognitionNet];
+    const total = RINGAN ? 3 : 4; let n = 0;
+    say('Memuat model 0/' + total + '…');
+    const maju = () => say('Memuat model ' + (++n) + '/' + total + '…');
+    const tugas = utama.map(net => net.loadFromUri(MODEL_URL).then(maju));          // diunduh/dibaca paralel
+    if (RINGAN) this.cepatSiap = true;                                              // detektor kecil = jalur utama
+    else {
+      const tiny = () => { try { return N.tinyFaceDetector.loadFromUri(MODEL_URL); } catch (e) { return Promise.reject(e); } };
+      tugas.push(tiny().then(() => { this.cepatSiap = true; }, () => { this.cepatSiap = false; }).then(maju));   // opsional (±190 KB)
+    }
+    await Promise.all(tugas);
     if (faceapi.tf && faceapi.tf.ready) await faceapi.tf.ready();
     say('Pemanasan…'); await this.warm();
     this.siap = true; this.ms = Math.round(performance.now() - t0);
@@ -64,16 +76,24 @@ const Wajah = {
   async warm() {
     try {
       const a = document.createElement('canvas'); a.width = a.height = 160; const g = a.getContext('2d'); g.fillStyle = '#888'; g.fillRect(0, 0, 160, 160);
-      await faceapi.detectSingleFace(a, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.6 }));
-      if (this.cepatSiap) await faceapi.detectSingleFace(a, new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.5 }));
       const b = document.createElement('canvas'); b.width = b.height = 150;
-      await faceapi.nets.faceLandmark68Net.detectLandmarks(b);
+      if (RINGAN) {
+        await faceapi.detectSingleFace(a, new faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: 0.5 }));
+        await faceapi.nets.faceLandmark68TinyNet.detectLandmarks(b);
+      } else {
+        await faceapi.detectSingleFace(a, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.6 }));
+        if (this.cepatSiap) await faceapi.detectSingleFace(a, new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.5 }));
+        await faceapi.nets.faceLandmark68Net.detectLandmarks(b);
+      }
       await faceapi.nets.faceRecognitionNet.computeFaceDescriptor(b);
     } catch (e) {}
   },
   async kamera(video) {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('Browser tidak mendukung kamera. Gunakan Chrome/Edge/Safari terbaru lewat HTTPS.');
-    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+    // Mode ringan: resolusi kecil & 24 fps -> lebih sedikit beban kamera, memori, dan panas
+    const v = RINGAN ? { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 24, max: 30 } }
+                     : { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } };
+    const stream = await navigator.mediaDevices.getUserMedia({ video: v, audio: false });
     video.srcObject = stream;
     await video.play();
     return stream;
@@ -83,14 +103,15 @@ const Wajah = {
     if (st) st.getTracks().forEach(function (t) { t.stop(); });
     if (video) video.srcObject = null;
   },
-  // Deteksi CEPAT (hanya kotak wajah, ±30 md) untuk pelacakan mulus; vektor wajah lengkap diambil sekali oleh deteksi()
+  // Deteksi CEPAT (hanya kotak wajah) untuk pelacakan mulus; vektor wajah lengkap diambil sekali oleh deteksi()
   async cepat(video) {
-    const r = await faceapi.detectSingleFace(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.5 }));
+    const r = await faceapi.detectSingleFace(video, new faceapi.TinyFaceDetectorOptions({ inputSize: RINGAN ? 160 : 224, scoreThreshold: 0.5 }));
     if (!r) return null;
     return { skor: r.score, lebar: video.videoWidth ? r.box.width / video.videoWidth : 1, box: { x: r.box.x, y: r.box.y, w: r.box.width, h: r.box.height } };
   },
   async deteksi(video) {
-    const r = await faceapi.detectSingleFace(video, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.6 })).withFaceLandmarks().withFaceDescriptor();
+    const opsi = RINGAN ? new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.5 }) : new faceapi.SsdMobilenetv1Options({ minConfidence: 0.6 });
+    const r = await faceapi.detectSingleFace(video, opsi).withFaceLandmarks(RINGAN).withFaceDescriptor();
     if (!r) return null;
     const p = r.landmarks.positions, w = p[16].x - p[0].x;
     let ey = 0; for (let i = 36; i < 48; i++) ey += p[i].y; ey /= 12;

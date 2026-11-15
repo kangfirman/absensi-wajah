@@ -87,7 +87,7 @@ function proses(r) {
   const i = S.desc.length;
   if (!r) { S.stabil = 0; info('Wajah tidak terdeteksi — hadapkan wajah ke kamera'); return; }
   if (r.lebar < 0.2) { S.stabil = 0; info('Dekatkan wajah ke kamera'); return; }
-  if (r.skor < 0.8) { S.stabil = 0; info('Wajah kurang jelas — cari tempat lebih terang'); return; }
+  if (r.skor < Wajah.minSkor) { S.stabil = 0; info('Wajah kurang jelas — cari tempat lebih terang'); return; }
   const lewat = Date.now() - S.t0 > 7000;            // jaga-jaga: bila pose sulit tercapai, lanjut setelah 7 detik
   if (!poseOk(r, i) && !lewat) { S.stabil = 0; info(POSE[i] + ' (otomatis)'); return; }
   S.stabil++;

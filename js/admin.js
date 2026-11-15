@@ -213,7 +213,7 @@ async function mulaiAbsen() {
   try {
     $('#minfo').textContent = 'Mengambil data siswa…';
     const kl = $('#ak').value;
-    if (kl) { const sr = await api('sesi.buka', { kelas: kl }); if (!sr.success) toast('Guru masuk belum tercatat: ' + sr.message, 'warn'); }
+    if (kl) { const sr = await api('sesi.buka', { kelas: kl }); if (!sr.success) toast('Guru masuk belum tercatat: ' + sr.message, 'warn'); else if (sr.data && sr.data.terjadwal === false) toast('Hari ini bukan hari jadwal kelas ' + kl + ' — dicatat sebagai sesi tambahan.', 'info'); }
     const r = await api('absen.boot', { kelas: kl });
     if (!r.success) throw new Error(r.message);
     A.siswa = r.data.siswa; A.ambang = r.data.ambang || 0.5; A.sudah = {}; r.data.sudah.forEach(a => { A.sudah[a.nis] = a; });
@@ -439,7 +439,7 @@ function gambarRekap(mode) {
   const chips = ['Hadir', 'Terlambat', 'Izin', 'Sakit', 'Alpa'].map(x => `<button type="button" class="chip" data-st="${x}" style="border:0;cursor:pointer;font:inherit" aria-label="Tampilkan hanya ${x}">${x} <b>${ps[x] || 0}</b></button>`).join(' ');
   const note = `<div class="row" style="gap:8px;margin-bottom:10px">${chips}</div>`
     + (d.alpaDilewati ? '<p class="muted" style="font-size:12px">Rentang lebih dari 92 hari: alpa tidak dihitung. Persempit rentang tanggal untuk melihat alpa.</p>'
-      : '<p class="muted" style="font-size:12px">Alpa = siswa yang tidak absen pada hari kelasnya berlangsung (guru memulai sesi, atau minimal satu siswa kelas itu absen). Kelas yang tidak berlangsung tidak dihitung alpa. Hari ini tampil “Belum Hadir” sampai guru mengakhiri sesi. Klik salah satu status di atas untuk menyaring.</p>')
+      : '<p class="muted" style="font-size:12px">Alpa = siswa yang tidak absen pada hari kelasnya berlangsung: guru memulai sesi, atau (pada hari terjadwal kelas) minimal satu siswa kelas itu absen. Hari di luar jadwal kelas dan kelas yang tidak berlangsung tidak dihitung alpa. Hari ini tampil “Belum Hadir” sampai guru mengakhiri sesi. Klik salah satu status di atas untuk menyaring.</p>')
     + (d.terpotong ? '<p class="muted">Menampilkan 5.000 data terbaru. Persempit rentang tanggal untuk data lengkap.</p>' : '');
   el.onclick = e => { const b = e.target.closest('[data-st]'); if (!b) return; $('#rt').value = b.dataset.st; const t = document.querySelector('.seg [data-m=tabel]'); if (t) t.click(); $('#rg').click(); };
   if (mode === 'tabel') {
@@ -489,7 +489,7 @@ async function rPengaturan(my) {
   <div class="card" style="margin-top:20px"><h3>Daftar Admin / Guru</h3><p class="muted">Hanya akun Google berikut yang dapat masuk ke portal ini.</p><div id="al" style="margin:12px 0"></div>
    <div class="row"><input id="ae" type="email" placeholder="email@sekolah.sch.id" style="max-width:280px"><input id="an" placeholder="Nama (opsional)" style="max-width:200px"><button class="btn" id="at">Tambah</button></div></div>
   <div class="card" style="margin-top:20px"><h3>Link Pendaftaran Wajah per Kelas</h3><p class="muted">Bagikan link kelas kepada siswa. Siswa cukup mengisi NIS-nya. Jika token bocor, buat ulang.</p><div id="kl" class="tw" style="margin-top:12px"></div></div>
-  <div class="card" style="margin-top:20px"><h3>Jam Masuk per Kelas</h3><p class="muted">Atur jam masuk tiap kelas. <b>Kosongkan</b> untuk memakai jam saat guru memulai sesi absen kelas itu (bila sesi belum dibuka: jam masuk sekolah di atas). Siswa yang tidak absen dicatat <b>Alpa</b> hanya pada hari kelasnya berlangsung.</p><div id="kjm" class="tw" style="margin-top:12px"></div></div>
+  <div class="card" style="margin-top:20px"><h3>Jadwal & Jam Masuk per Kelas</h3><p class="muted">Setiap kelas bisa punya <b>hari belajar</b> dan <b>jam masuk</b> sendiri. Centang hari belajarnya; jam khusus per hari boleh dikosongkan (memakai jam default kelas, lalu jam saat guru memulai sesi, lalu jam masuk sekolah). Kelas tanpa hari yang dicentang dianggap belajar <b>setiap hari</b>. Siswa hanya dicatat <b>Alpa</b> pada hari kelasnya berlangsung.</p><div id="kjm" style="margin-top:12px"></div></div>
   <div class="card" style="margin-top:20px"><h3>Absen Mandiri (HP Siswa)</h3><p class="muted">Siswa absen sendiri lewat ponsel masing-masing tanpa login: kamera langsung terbuka dan wajah dicocokkan di server. Aktifkan hanya pada jam absen.</p>
    <label class="chk" style="margin:12px 0"><input type="checkbox" id="mnd-on" ${cfg.absen_mandiri === '1' ? 'checked' : ''}><span><b>Aktifkan absen mandiri</b></span></label>
    <div class="grid g2" style="max-width:420px"><div class="f"><label>Dibuka pukul</label><input type="time" id="mnd-b" value="${esc(cfg.mandiri_buka)}"></div><div class="f"><label>Ditutup pukul</label><input type="time" id="mnd-t" value="${esc(cfg.mandiri_tutup)}"></div></div>
@@ -509,15 +509,44 @@ async function rPengaturan(my) {
   $('#csv').onclick = async () => { const r = await api('pengaturan.simpan', { nama_sekolah: $('#cn').value, jam_masuk: $('#cj').value, toleransi_menit: $('#ct').value, ambang_wajah: $('#ca').value }); toast(r.message, r.success ? 'ok' : 'error'); };
   const gKelas = () => { $('#kl').innerHTML = S.kelas.length ? `<table><thead><tr><th>Kelas</th><th>Terdaftar</th><th>Token</th><th>Link</th><th></th></tr></thead><tbody>${S.kelas.map(k => `<tr><td><span class="chip">${esc(k.kelas)}</span></td><td>${k.terdaftar}/${k.aktif}</td><td class="mono">${esc(k.token)}</td><td><button class="btn ghost" data-c="${esc(k.token)}"><span class="ms">content_copy</span> Salin link</button></td><td><button class="btn out sm" data-r="${esc(k.kelas)}">Buat ulang</button></td></tr>`).join('')}</tbody></table>` : '<div class="muted">Belum ada kelas. Tambahkan siswa terlebih dulu.</div>'; labelTabel($('#kl')); };
   gKelas();
+  const HARI = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'], HR = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+  const ringkas = k => {
+    const j = k.jadwal || [], hari = j.length ? j.map(x => HR[x.hari - 1]).join(', ') : 'setiap hari';
+    return hari + (k.jam_masuk ? ' • ' + k.jam_masuk : '') + (j.some(x => x.jam_masuk) ? ' (+jam khusus)' : '');
+  };
+  const kartuKelas = k => {
+    const j = {}; (k.jadwal || []).forEach(x => { j[x.hari] = x; });
+    return `<details class="card kk" data-k="${esc(k.kelas)}" style="margin-bottom:10px;padding:12px 16px"><summary style="cursor:pointer;font-weight:600">${esc(k.kelas)} <span class="muted" style="font-weight:400">— ${esc(ringkas(k))}</span></summary>
+     <div style="margin-top:14px"><div class="muted" style="font-size:13px;margin-bottom:6px">Hari belajar (kosongkan semua = setiap hari)</div>
+     <div class="row" style="gap:6px">${HR.map((h, i) => `<label class="hr"><input type="checkbox" class="hk" data-h="${i + 1}" ${j[i + 1] ? 'checked' : ''} aria-label="${HARI[i]}"><span>${h}</span></label>`).join('')}</div>
+     <div class="grid g2" style="margin-top:14px;max-width:440px"><div class="f"><label>Jam masuk default kelas</label><input type="time" class="kj" value="${esc(k.jam_masuk || '')}"></div>
+      <div class="f"><label>Toleransi default (menit)</label><input type="number" min="0" max="180" class="kt" value="${esc(k.toleransi_menit || '')}" placeholder="ikut sekolah"></div></div>
+     <div class="muted" style="font-size:13px;margin:4px 0 6px">Jam khusus per hari (opsional)</div>
+     ${HARI.map((h, i) => `<div class="row ph" data-h="${i + 1}" ${j[i + 1] ? '' : 'hidden'} style="gap:8px;margin-bottom:6px"><b style="width:64px">${h}</b><input type="time" class="pj" value="${esc(j[i + 1] ? j[i + 1].jam_masuk : '')}" style="max-width:130px" aria-label="Jam masuk ${h}"><input type="number" min="0" max="180" class="pt" value="${esc(j[i + 1] ? j[i + 1].toleransi_menit : '')}" placeholder="toleransi" style="max-width:110px" aria-label="Toleransi ${h}"></div>`).join('')}
+     <button class="btn" data-ks="${esc(k.kelas)}" type="button" style="margin-top:8px"><span class="ms">save</span> Simpan kelas ${esc(k.kelas)}</button></div></details>`;
+  };
   const gJam = () => {
-    $('#kjm').innerHTML = S.kelas.length ? `<table><thead><tr><th>Kelas</th><th>Jam masuk</th><th>Toleransi (menit)</th><th></th></tr></thead><tbody>${S.kelas.map(k => `<tr><td><span class="chip">${esc(k.kelas)}</span></td><td><input type="time" class="kj" value="${esc(k.jam_masuk || '')}" style="max-width:150px" aria-label="Jam masuk ${esc(k.kelas)}"></td><td><input type="number" min="0" max="180" class="kt" value="${esc(k.toleransi_menit || '')}" placeholder="ikut sekolah" style="max-width:150px" aria-label="Toleransi ${esc(k.kelas)}"></td><td><button class="btn sm" data-ks="${esc(k.kelas)}">Simpan</button></td></tr>`).join('')}</tbody></table>` : '<div class="muted">Belum ada kelas. Tambahkan siswa terlebih dulu.</div>';
-    labelTabel($('#kjm'));
+    const buka = [...document.querySelectorAll('#kjm details[open]')].map(d => d.dataset.k);
+    $('#kjm').innerHTML = S.kelas.length ? S.kelas.map(kartuKelas).join('') : '<div class="muted">Belum ada kelas. Tambahkan siswa terlebih dulu.</div>';
+    document.querySelectorAll('#kjm details').forEach(d => { if (buka.indexOf(d.dataset.k) > -1) d.open = true; });
   };
   gJam();
+  $('#kjm').onchange = e => {                                  // tampilkan baris jam khusus hanya untuk hari yang dicentang
+    const c = e.target.closest('.hk'); if (!c) return;
+    const row = c.closest('details').querySelector(`.ph[data-h="${c.dataset.h}"]`); if (row) row.hidden = !c.checked;
+  };
   $('#kjm').onclick = async e => {
-    const b = e.target.closest('[data-ks]'); if (!b) return; const tr = b.closest('tr');
-    const r = await api('kelas.pengaturan', { kelas: b.dataset.ks, jam_masuk: tr.querySelector('.kj').value, toleransi_menit: tr.querySelector('.kt').value });
-    toast(r.message, r.success ? 'ok' : 'error'); if (r.success) { await muatKelas(); gJam(); gKelas(); }
+    const b = e.target.closest('[data-ks]'); if (!b) return;
+    const d = b.closest('details');
+    const jadwal = [...d.querySelectorAll('.hk:checked')].map(c => {
+      const row = d.querySelector(`.ph[data-h="${c.dataset.h}"]`);
+      return { hari: Number(c.dataset.h), jam_masuk: row.querySelector('.pj').value, toleransi_menit: row.querySelector('.pt').value };
+    });
+    b.disabled = true;
+    const r = await api('kelas.pengaturan', { kelas: b.dataset.ks, jam_masuk: d.querySelector('.kj').value, toleransi_menit: d.querySelector('.kt').value, jadwal });
+    b.disabled = false;
+    toast(r.message, r.success ? 'ok' : 'error');
+    if (r.success) { await muatKelas(); gJam(); gKelas(); }
   };
   $('#kl').onclick = async e => {
     const c = e.target.closest('[data-c]'), r = e.target.closest('[data-r]');
