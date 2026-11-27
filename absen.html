@@ -3,19 +3,27 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Absen Mandiri — Absensi Wajah Siswa</title>
 <meta name="description" content="Absen mandiri dengan pengenalan wajah. Buka, hadapkan wajah, selesai.">
-<meta name="theme-color" content="#0D9488">
+<meta name="theme-color" content="#0F766E">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Absen"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=check,check_circle,close,group_add,install_mobile,ios_share,lock_clock,refresh&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=center_focus_strong,check,check_circle,close,event_busy,face,group_add,install_mobile,ios_share,light_mode,lock_clock,refresh,schedule,verified_user&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css"></head>
-<body class="app">
-<header class="hdr"><div class="row between"><span id="sek" style="font-weight:600">Absen Wajah Siswa</span><span class="mono" id="jam" style="color:#fff" aria-label="Jam sekarang"></span></div><h1 style="margin-top:4px;font-size:24px;line-height:32px">Absen Mandiri</h1></header>
-<main class="pub" style="margin-top:14px">
+<body class="app ab">
+<header class="ab-hero">
+ <div class="ab-top">
+  <div class="ab-brand"><span class="ab-logo ms" aria-hidden="true">face</span><div><b id="sek">Absen Wajah Siswa</b><small>Absensi mandiri</small></div></div>
+  <div class="ab-clock" aria-label="Waktu sekarang"><span class="ab-jam" id="jam"></span><small id="tgl"></small></div>
+ </div>
+ <h1>Absen Mandiri</h1>
+ <p>Hadapkan wajah ke kamera. Absen tercatat otomatis.</p>
+</header>
+<main class="pub ab-main">
  <section id="kam" aria-label="Kamera absen">
-  <div class="vp" id="vp" style="aspect-ratio:3/4;max-height:70vh"><video id="cam" playsinline muted aria-label="Pratinjau kamera"></video><canvas class="trk" id="trk" aria-hidden="true"></canvas>
+  <div class="vp ab-vp" id="vp"><video id="cam" playsinline muted aria-label="Pratinjau kamera"></video><canvas class="trk" id="trk" aria-hidden="true"></canvas>
+   <div class="ab-guide" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
    <div class="vp-chip" id="vst" role="status" aria-live="polite">Menyiapkan kamera…</div>
    <div class="ban" id="ban" role="status"><div class="ic"><span class="ms">check</span></div><div><small id="bh">PRESENSI BERHASIL</small><div><b id="bn"></b></div><div class="mono" id="bs"></div></div><div class="tm" id="bt"></div></div>
   </div>
@@ -29,13 +37,29 @@
    <button class="btn ghost sm" id="pasang-tutup" type="button" aria-label="Tutup saran pasang"><span class="ms">close</span></button>
   </section>
   <div id="update" class="card upd hide" role="status"><span>Versi baru siap dipakai.</span><button class="btn sm" id="update-btn" type="button">Perbarui</button></div>
-  <div class="card" style="margin-top:14px"><b>Petunjuk</b><p class="muted" style="margin:6px 0 0">Hadapkan wajah ke kamera di tempat yang cukup terang. Absen tercatat otomatis setelah wajah dikenali — tidak perlu menekan tombol.</p></div>
+  <ul class="ab-tips" aria-label="Petunjuk">
+   <li><span class="ms" aria-hidden="true">light_mode</span><b>Tempat terang</b><small>Cahaya merata di wajah</small></li>
+   <li><span class="ms" aria-hidden="true">center_focus_strong</span><b>Hadap lurus</b><small>Wajah di dalam bingkai</small></li>
+   <li><span class="ms" aria-hidden="true">verified_user</span><b>Otomatis</b><small>Tanpa menekan tombol</small></li>
+  </ul>
  </section>
- <section id="tutup" class="card hide" style="text-align:center"><div class="ms" style="font-size:48px;color:var(--tx2)" aria-hidden="true">lock_clock</div><h2 style="margin:8px 0">Absen belum bisa dilakukan</h2><p class="muted" id="tmsg"></p>
+
+ <section id="jadwal" class="card ab-state hide" aria-live="polite">
+  <div class="ab-ic warn"><span class="ms" aria-hidden="true">event_busy</span></div>
+  <h2>Belum waktunya absen</h2>
+  <p class="muted" id="jd-pesan"></p>
+  <div class="ab-who" id="jd-who"><b id="jd-nama"></b><span class="chip" id="jd-kelas"></span></div>
+  <div class="ab-sch" id="jd-sch"></div>
+  <button class="btn full" id="jd-lagi" type="button"><span class="ms" aria-hidden="true">group_add</span> Siswa lain</button>
+ </section>
+
+ <section id="tutup" class="card ab-state hide"><div class="ab-ic mute"><span class="ms" aria-hidden="true">lock_clock</span></div><h2>Absen belum bisa dilakukan</h2><p class="muted" id="tmsg"></p>
   <form id="kodeform" class="hide" style="text-align:left;margin:14px 0"><label for="kodein">Kode atau link dari guru</label><input id="kodein" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Tempel link atau ketik kodenya"><div class="err-t" id="kodeerr" role="alert"></div><button class="btn full" style="margin-top:10px" type="submit">Simpan dan coba lagi</button></form>
   <button class="btn out" type="button" onclick="location.reload()"><span class="ms" aria-hidden="true">refresh</span> Muat ulang</button></section>
- <section id="selesai" class="card hide" style="text-align:center"><div class="ms" style="font-size:64px;color:var(--p)" aria-hidden="true">check_circle</div><h2 id="sn"></h2><p class="muted" id="sk"></p><p id="sp"></p><button class="btn full" id="lagi" type="button"><span class="ms" aria-hidden="true">group_add</span> Absen siswa lain</button></section>
- <p class="muted" style="text-align:center;font-size:12px;margin-top:18px">Data wajah dicocokkan di server sekolah dan tidak disimpan sebagai foto. <a href="pwa-cek.html" style="color:var(--p)">Ada masalah? Periksa aplikasi</a></p>
+
+ <section id="selesai" class="card ab-state hide"><div class="ab-ic ok"><span class="ms" aria-hidden="true">check_circle</span></div><h2 id="sn"></h2><p class="muted" id="sk"></p><p id="sp"></p><button class="btn full" id="lagi" type="button"><span class="ms" aria-hidden="true">group_add</span> Absen siswa lain</button></section>
+
+ <p class="ab-foot">Data wajah dicocokkan di server sekolah dan tidak disimpan sebagai foto.<br><a href="pwa-cek.html">Ada masalah? Periksa aplikasi</a></p>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="js/config.js"></script><script src="js/api.js"></script><script src="js/face.js"></script><script src="js/absen.js"></script><script src="js/pwa.js"></script>
 </body></html>

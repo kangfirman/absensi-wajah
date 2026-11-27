@@ -1,43 +1,63 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Portal Guru — Absensi Wajah Siswa</title>
-<meta name="theme-color" content="#0D9488">
+<meta name="theme-color" content="#0F172A">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Material+Symbols+Outlined&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Material+Symbols+Outlined&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css"></head>
-<body>
-<div id="login" class="center hide"><div class="box card" style="padding:32px">
- <div class="logo" style="justify-content:center"><span class="mark ms">face</span></div>
- <h2 style="text-align:center">Masuk Portal Guru</h2>
- <div id="lmsg" class="muted" style="text-align:center;margin:8px 0 18px">Hanya akun guru yang terdaftar yang dapat mengakses panel ini.</div>
- <button class="btn out full" id="gbtn" type="button" style="min-height:44px"><span class="ms">login</span> Masuk dengan Google</button>
- <p class="muted" style="text-align:center;margin:14px 0 0;font-size:13px"><a href="#" id="pw-toggle" style="color:var(--p)">Atau masuk dengan email &amp; kata sandi</a></p>
- <form id="emailform" class="hide" style="margin-top:14px">
-  <div class="f"><label>Email</label><input id="le" type="email" autocomplete="username" required></div>
-  <div class="f"><label>Kata sandi</label><input id="lp" type="password" autocomplete="current-password" required></div>
-  <button class="btn full" type="submit">Masuk</button>
- </form>
- <div id="ditolak" class="hide" style="text-align:center"><div class="ms" style="font-size:44px;color:var(--err)">lock</div><h3>Akses Tidak Diizinkan</h3><p id="dtxt" class="muted"></p><button class="btn out" id="ganti">Ganti Akun</button></div>
- <p style="text-align:center;margin-top:18px"><a href="daftar.html" style="color:var(--p);font-size:13px">Siswa? Daftarkan wajah di sini</a></p>
-</div></div>
+<body class="adm">
+<div id="login" class="center lg hide">
+ <div class="lg-wrap">
+  <aside class="lg-brand">
+   <div class="logo"><span class="mark ms">face</span><b>Absensi Wajah</b></div>
+   <h1>Kelola kehadiran siswa dengan lebih cepat dan akurat.</h1>
+   <ul>
+    <li><span class="ms">face</span>Absen dengan pengenalan wajah</li>
+    <li><span class="ms">event_available</span>Mengikuti jadwal &amp; jam masuk tiap kelas</li>
+    <li><span class="ms">insights</span>Rekap dan laporan real-time</li>
+   </ul>
+  </aside>
+  <div class="box card lg-form">
+   <h2>Masuk Portal Guru</h2>
+   <div id="lmsg" class="muted" style="margin:6px 0 20px">Hanya akun guru yang terdaftar yang dapat mengakses panel ini.</div>
+   <button class="btn out full" id="gbtn" type="button" style="min-height:46px"><span class="ms">login</span> Masuk dengan Google</button>
+   <p class="muted" style="text-align:center;margin:14px 0 0;font-size:13px"><a href="#" id="pw-toggle" style="color:var(--p)">Atau masuk dengan email &amp; kata sandi</a></p>
+   <form id="emailform" class="hide" style="margin-top:14px">
+    <div class="f"><label>Email</label><input id="le" type="email" autocomplete="username" required></div>
+    <div class="f"><label>Kata sandi</label><input id="lp" type="password" autocomplete="current-password" required></div>
+    <button class="btn full" type="submit">Masuk</button>
+   </form>
+   <div id="ditolak" class="hide" style="text-align:center"><div class="ms" style="font-size:44px;color:var(--err)">lock</div><h3>Akses Tidak Diizinkan</h3><p id="dtxt" class="muted"></p><button class="btn out" id="ganti">Ganti Akun</button></div>
+   <p style="text-align:center;margin:20px 0 0"><a href="daftar.html" style="color:var(--p);font-size:13px">Siswa? Daftarkan wajah di sini</a></p>
+  </div>
+ </div>
+</div>
 
 <div id="app" class="shell hide">
  <aside class="side">
-  <div class="logo"><span class="mark ms">face</span><div>Absensi Wajah<div class="muted" style="font-size:11px;font-weight:500">Portal Guru</div></div></div>
+  <div class="logo"><span class="mark ms">face</span><div>Absensi Wajah<div class="sub">Portal Guru</div></div></div>
   <nav class="nav">
+   <div class="nav-lbl">Menu utama</div>
    <a href="#dashboard" data-h="dashboard"><span class="ms">dashboard</span><span>Dashboard</span></a>
    <a href="#absen" data-h="absen"><span class="ms">face</span><span>Absen Wajah</span><span class="pill ok bdg">Live</span></a>
+   <div class="nav-lbl">Kelola</div>
    <a href="#siswa" data-h="siswa"><span class="ms">groups</span><span>Data Siswa</span><span class="pill warn bdg hide" id="bdgS"></span></a>
    <a href="#rekap" data-h="rekap"><span class="ms">bar_chart</span><span>Rekap</span></a>
    <a href="#pengaturan" data-h="pengaturan"><span class="ms">settings</span><span>Pengaturan</span></a>
   </nav>
   <div class="sp" style="flex:1"></div>
+  <div class="side-user"><span class="ava" id="uAva">G</span><div><b id="uNama">Guru</b><small>Administrator</small></div></div>
   <a class="keluar" href="#" id="keluar"><span class="ms">logout</span>Keluar</a>
  </aside>
  <div class="main">
-  <header class="top"><b id="judul">Dashboard</b><span class="chip" id="tglTop"></span><div style="flex:1"></div><span class="muted" id="user"></span><button class="btn out sm" id="keluar2"><span class="ms">logout</span></button></header>
+  <header class="top"><div><small class="crumb">Portal Guru</small><b id="judul">Dashboard</b></div><span class="chip" id="tglTop"></span><div style="flex:1"></div><span class="muted" id="user"></span><button class="btn out sm" id="keluar2" aria-label="Keluar"><span class="ms">logout</span></button></header>
   <main id="konten"></main>
  </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="js/config.js"></script><script src="js/api.js"></script><script src="js/face.js"></script><script src="js/admin.js"></script>
+<script>
+// Hiasan saja: inisial & nama pengguna di sidebar mengikuti #user yang diisi admin.js
+(function(){var u=document.getElementById('user');if(!u)return;function s(){var t=(u.textContent||'').trim();if(!t)return;document.getElementById('uNama').textContent=t;document.getElementById('uAva').textContent=t.replace(/@.*/,'').split(/[\s._-]+/).filter(Boolean).slice(0,2).map(function(x){return x[0].toUpperCase()}).join('')||'G';}
+new MutationObserver(s).observe(u,{childList:true,characterData:true,subtree:true});s();})();
+</script>
 </body></html>

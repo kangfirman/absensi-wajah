@@ -20,7 +20,7 @@ function bacaKode() {
 let K = bacaKode();
 
 const setSt = t => { $('#vst').textContent = t; };
-const tampil = id => ['kam', 'tutup', 'selesai'].forEach(x => $('#' + x).classList.toggle('hide', x !== id));
+const tampil = id => ['kam', 'tutup', 'selesai', 'jadwal'].forEach(x => $('#' + x).classList.toggle('hide', x !== id));
 function progres(f) { const b = $('#progi'); if (b) b.style.width = Math.round(Math.max(0, Math.min(1, f)) * 100) + '%'; }
 function tutup(pesan, mintaKode) {
   S.jalan = false; S.gambar = false; lepasLayar();
@@ -34,7 +34,8 @@ $('#kodeform').onsubmit = e => {
   location.href = location.pathname + '?k=' + k;
 };
 
-setInterval(() => { $('#jam').textContent = new Date().toLocaleTimeString('id-ID', { hour12: false }); }, 1000);
+const tikJam = () => { const n = new Date(); $('#jam').textContent = n.toLocaleTimeString('id-ID', { hour12: false }); $('#tgl').textContent = n.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short' }); };
+tikJam(); setInterval(tikJam, 1000);
 
 // Jaga layar tetap menyala selama memindai
 let wl = null;
@@ -110,12 +111,29 @@ async function langkahLengkap(id) {                                       // cad
   else { S.stabil++; S.lbl = { t: 'Memindai…', s: 'kenal' }; setSt('Tahan sebentar, sedang memindai…'); if (S.stabil >= 2) kirim(r.desc); }
 }
 
+const KODE_JADWAL = ['DILUAR_JADWAL', 'BELUM_JADWAL', 'LEWAT_JADWAL', 'BUKAN_HARI_KELAS'];
+const HARI_N = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+function luarJadwal(r) {
+  const d = r.data || {};
+  S.jalan = false; S.gambar = false; S.kirim = false; getar([120, 60, 120]);
+  Wajah.henti($('#cam')); lepasLayar();
+  $('#jd-pesan').textContent = r.message || 'Absen hanya bisa dilakukan sesuai jadwal dan jam masuk kelas Anda.';
+  $('#jd-nama').textContent = d.nama || ''; $('#jd-kelas').textContent = d.kelas ? 'Kelas ' + d.kelas : '';
+  $('#jd-who').classList.toggle('hide', !d.nama && !d.kelas);
+  const j = Array.isArray(d.jadwal) ? d.jadwal : [];
+  $('#jd-sch').innerHTML = j.length ? '<small>JADWAL KELAS</small>' + j.map(x => `<div class="r${x.hari === d.hariIni ? ' now' : ''}"><span>${esc(HARI_N[(x.hari || 1) - 1] || '')}</span><b class="mono">${esc(x.jam_masuk || d.jamMasuk || '')}</b></div>`).join('')
+    : (d.jadwalTeks ? '<small>JADWAL KELAS</small><div class="r"><span>' + esc(d.jadwalTeks) + '</span></div>' : '');
+  $('#jd-sch').classList.toggle('hide', !$('#jd-sch').innerHTML);
+  tampil('jadwal');
+}
+
 async function kirim(desc) {
   S.kirim = true; setSt('Memeriksa wajah…'); S.lbl = { t: 'Memeriksa…', s: 'kenal' };
   const r = await api('mandiri.absen', { k: K, descriptor: desc });
   if (!S.jalan) return;
   if (r.success) return berhasil(r.data);
   if (r.code === 'TUTUP') { Wajah.henti($('#cam')); return tutup(r.message, /tidak valid|diganti/i.test(r.message)); }
+  if (KODE_JADWAL.indexOf(r.code) > -1) return luarJadwal(r);              // siswa dikenali, tetapi di luar jadwal/jam kelasnya -> TIDAK tercatat
   S.gagal++; S.lbl = { t: 'Tidak dikenal', s: 'gagal' }; S.stabil = 0;
   setSt(S.gagal >= 4 ? 'Masih gagal. Cari tempat lebih terang, atau minta guru mengabsen manual.' : r.message);
   setTimeout(() => { S.kirim = false; S.lbl = CARI; }, 2200);
@@ -137,10 +155,11 @@ function berhasil(d) {
   }, 2600);
 }
 
-$('#lagi').onclick = async () => {
-  tampil('kam'); setSt('Membuka kamera…');
+const absenLagi = async () => {
+  tampil('kam'); setSt('Membuka kamera…'); jagaLayar();
   try { await Wajah.kamera($('#cam')); pindai(); } catch (e) { tutup('Kamera tidak dapat dibuka: ' + (e.message || e.name)); }
 };
+$('#lagi').onclick = absenLagi; $('#jd-lagi').onclick = absenLagi;
 
 // ---- Kotak pelacak wajah (sama dengan layar guru) ----
 function petakan(b, vw, vh, cw, ch) { const s = Math.max(cw / vw, ch / vh), ox = (cw - vw * s) / 2, oy = (ch - vh * s) / 2; return { x: cw - (b.x * s + ox + b.w * s), y: b.y * s + oy, w: b.w * s, h: b.h * s }; }
