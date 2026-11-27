@@ -111,10 +111,10 @@ async function langkahLengkap(id) {                                       // cad
   else { S.stabil++; S.lbl = { t: 'Memindai…', s: 'kenal' }; setSt('Tahan sebentar, sedang memindai…'); if (S.stabil >= 2) kirim(r.desc); }
 }
 
-const KODE_JADWAL = ['DILUAR_JADWAL', 'BELUM_JADWAL', 'LEWAT_JADWAL', 'BUKAN_HARI_KELAS'];
+const KODE_JADWAL = ['JADWAL'];
 const HARI_N = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 function luarJadwal(r) {
-  const d = r.data || {};
+  const d = Object.assign({}, r, r.data || {});                              // server mengirim nama/kelas/jadwal di tingkat atas
   S.jalan = false; S.gambar = false; S.kirim = false; getar([120, 60, 120]);
   Wajah.henti($('#cam')); lepasLayar();
   $('#jd-pesan').textContent = r.message || 'Absen hanya bisa dilakukan sesuai jadwal dan jam masuk kelas Anda.';
